@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Granite Farm 3D</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2e8b3e">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--hud:rgba(255,253,246,.88);--ink:#2a2418;--mute:#7a705c;--g:#3f7d3a;box-sizing:border-box}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--hud:rgba(34,31,22,.88);--ink:#f2ecd9;--mute:#a79d83;--g:#6bb764}}
+:root[data-theme="dark"]{--hud:rgba(34,31,22,.88);--ink:#f2ecd9;--mute:#a79d83;--g:#6bb764}
+html,body{height:100%;margin:0;background:#9fd3ff;overflow:hidden;touch-action:none;font:15px "Trebuchet MS",system-ui,sans-serif;color:var(--ink)}
+canvas{display:block;position:fixed;inset:0}
+#hud{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top,0px));display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#hud div{background:var(--hud);border-radius:10px;padding:5px 8px;text-align:center;line-height:1.2}
+#hud b{display:block;font-size:17px}#hud span{font-size:11px;color:var(--mute)}
+#hint{position:fixed;left:8px;right:8px;top:calc(68px + env(safe-area-inset-top,0px));text-align:center;font-size:13px;color:#fff;text-shadow:0 1px 3px #000}
+#js{position:fixed;left:22px;bottom:calc(26px + env(safe-area-inset-bottom,0px));width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.28);border:2px solid rgba(255,255,255,.6)}
+#kn{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.8)}
+#toast{position:fixed;left:50%;top:40%;transform:translateX(-50%);background:var(--hud);padding:10px 14px;border-radius:10px;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div id="hud">
+ <div><span>Granite</span><b id="gr">0</b></div>
+ <div><span>Today</span><b id="ea">0/70</b></div>
+ <div><span>Cargo</span><b id="ca">0/20</b></div>
+ <div><span>Level</span><b id="lv">1</b></div>
+</div>
+<div id="hint">Drive over golden crops to harvest, then enter a yellow pad to sell.</div>
+<div id="js"><div id="kn"></div></div>
+<div id="toast"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const CAP=70,LOAD=20,KEY='granitefarm3d';
+const need=l=>30+10*l;
+function rw(l){if(l===100)return 50;if(l%5||l>90)return 0;if(l<=15)return 1;if(l<=25)return 2;if(l<=35)return 3;if(l<=45)return 4;if(l<=55)return 5;return 10}
+const today=()=>new Date().toDateString();
+let S={gr:0,earn:0,xp:0,lvl:1,day:today()};
+try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+if(S.day!==today()){S.day=today();S.earn=0}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+let cargo=0,tt;
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.className='show';clearTimeout(tt);tt=setTimeout(()=>t.className='',2400)}
+function hud(){gr.textContent=S.gr;ea.textContent=S.earn+'/'+CAP;ca.textContent=cargo+'/'+LOAD;lv.textContent=S.lvl}
+
+const W=innerWidth,H=innerHeight;
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x9fd3ff);sc.fog=new THREE.Fog(0x9fd3ff,70,230);
+const cam=new THREE.PerspectiveCamera(60,W/H,.5,400);
+const rd=new THREE.WebGLRenderer({antialias:true});rd.setPixelRatio(Math.min(devicePixelRatio,2));rd.setSize(W,H);document.body.prepend(rd.domElement);
+sc.add(new THREE.HemisphereLight(0xffffff,0x557744,.9));
+const sun=new THREE.DirectionalLight(0xfff2cc,.8);sun.position.set(60,100,40);sc.add(sun);
+const mats={};
+function mat(c,o){const k=c+(o||'');return mats[k]||(mats[k]=new THREE.MeshLambertMaterial(o?{color:c,transparent:true,opacity:o}:{color:c}))}
+function mk(w,h,d,c,x,y,z,p,o){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c,o));m.position.set(x,y,z);(p||sc).add(m);return m}
+function label(t,x,y,z){const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');g.fillStyle='rgba(0,0,0,.55)';g.fillRect(0,0,256,64);g.fillStyle='#fff';g.font='bold 30px sans-serif';g.textAlign='center';g.fillText(t,128,42);
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c)}));s.position.set(x,y,z);s.scale.set(16,4,1);sc.add(s)}
+// ground, roads, railway
+const gm=new THREE.Mesh(new THREE.PlaneGeometry(330,330),mat(0x5fa04e));gm.rotation.x=-Math.PI/2;sc.add(gm);
+mk(300,.1,10,0x3a3a3a,0,.06,0);mk(10,.1,300,0x3a3a3a,0,.07,0);
+mk(300,.3,.4,0x999999,0,.3,-119.2);mk(300,.3,.4,0x999999,0,.3,-120.8);
+for(let i=-148;i<=148;i+=4)mk(.8,.2,3.2,0x5a3a22,i,.15,-120);
+const train=new THREE.Group();mk(20,4,3.4,0x9c2b2b,0,2.4,0,train);mk(6,3,3.4,0x333333,-13,2,0,train);mk(20,4,3.4,0x2b5c9c,24,2.4,0,train);train.position.set(-150,0,-120);sc.add(train);
+// zones: markets and station yard
+const zones=[];
+function pad(x,z,name){mk(14,.12,14,0xffd54a,x,.1,z,null,.55);label(name,x,7,z);zones.push({x,z})}
+[[-70,-50],[70,-50],[-70,50],[70,50]].forEach(([mx,mz],i)=>{mk(16,8,16,0xd9c9a3,mx,4,mz);mk(18,1.2,18,0xb03a2e,mx,8.6,mz);pad(mx,mz*.45,'Market '+(i+1))});
+mk(18,.5,10,0xc9c1a8,-20,.25,-110);pad(-20,-98,'Station Yard');
+// fields and crops
+const ripeM=mat(0xe0b83a),soilM=mat(0x6b4630),cg=new THREE.BoxGeometry(2.4,1.4,2.4),crops=[];
+[[-45,-88],[45,-88],[-45,88],[45,88]].forEach(([fx,fz])=>{mk(26,.15,26,0x6b4630,fx,.08,fz);
+ for(let i=0;i<6;i++)for(let j=0;j<6;j++){const m=new THREE.Mesh(cg,ripeM);m.position.set(fx-10+i*4,.8,fz-10+j*4);sc.add(m);crops.push({m,ripe:true,t:0})}});
+// tractor
+const tr=new THREE.Group();mk(3,1.6,5,0x2e8b3e,0,1.6,0,tr);mk(2.6,2.2,2.2,0x1f6a2c,0,3,-.6,tr);mk(2.2,.5,1.2,0x222222,0,1,2.8,tr);
+[[-1.8,-1.6,1.4],[1.8,-1.6,1.4],[-1.7,1.6,1],[1.7,1.6,1]].forEach(([x,z,r])=>{const w=new THREE.Mesh(new THREE.CylinderGeometry(r,r,.9,14),mat(0x111111));w.rotation.z=Math.PI/2;w.position.set(x,r,z);tr.add(w)});
+tr.position.set(0,0,20);sc.add(tr);
+let hd=Math.PI,v=0;
+// input
+const key={};addEventListener('keydown',e=>key[e.key.toLowerCase()]=1);addEventListener('keyup',e=>key[e.key.toLowerCase()]=0);
+let jx=0,jy=0;const js=document.getElementById('js'),kn=document.getElementById('kn');
+function jm(e){const t=e.touches?e.touches[0]:e,r=js.getBoundingClientRect();let dx=(t.clientX-r.left-65)/65,dy=(t.clientY-r.top-65)/65;const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}jx=dx;jy=dy;kn.style.transform=`translate(${dx*40}px,${dy*40}px)`;e.preventDefault()}
+function jr(){jx=jy=0;kn.style.transform=''}
+js.addEventListener('touchstart',jm,{passive:false});js.addEventListener('touchmove',jm,{passive:false});js.addEventListener('touchend',jr);
+js.addEventListener('mousedown',e=>{jm(e);const mv=jm,up=()=>{jr();removeEventListener('mousemove',mv);removeEventListener('mouseup',up)};addEventListener('mousemove',mv);addEventListener('mouseup',up)});
+function sell(){const n=cargo,pay=Math.max(0,Math.min(n,CAP-S.earn));cargo=0;S.earn+=pay;S.gr+=pay;S.xp+=n*5;
+ toast(pay>=n?`Sold ${n} crops: +${pay} Granite`:pay>0?`Daily limit reached. Only +${pay} Granite paid.`:'Daily limit reached. This sale paid 0 Granite.');
+ while(S.lvl<100&&S.xp>=need(S.lvl)){S.xp-=need(S.lvl);S.lvl++;const r=rw(S.lvl);if(r){S.gr+=r;toast(`Level ${S.lvl}! Reward: +${r} Granite`)}}
+ hud();save()}
+let last=performance.now(),inZ=false;
+function loop(now){const dt=Math.min(.05,(now-last)/1e3);last=now;
+ const th=-jy+(key.w||key.arrowup?1:0)-(key.s||key.arrowdown?1:0),st=jx+(key.d||key.arrowright?1:0)-(key.a||key.arrowleft?1:0);
+ v+=th*22*dt;v*=1-1.6*dt;v=Math.max(-6,Math.min(16,v));hd-=st*Math.min(1,Math.abs(v)/6)*1.6*dt*Math.sign(v||1);
+ tr.position.x=Math.max(-150,Math.min(150,tr.position.x+Math.sin(hd)*v*dt));tr.position.z=Math.max(-150,Math.min(150,tr.position.z+Math.cos(hd)*v*dt));tr.rotation.y=hd;
+ const f=new THREE.Vector3(Math.sin(hd),0,Math.cos(hd));
+ cam.position.lerp(new THREE.Vector3(tr.position.x-f.x*15,9,tr.position.z-f.z*15),.12);cam.lookAt(tr.position.x+f.x*8,1,tr.position.z+f.z*8);
+ const t=now/1e3;
+ for(const c of crops){if(c.ripe){if(cargo<LOAD&&Math.abs(c.m.position.x-tr.position.x)<3&&Math.abs(c.m.position.z-tr.position.z)<3){c.ripe=false;c.t=t+25;c.m.material=soilM;c.m.scale.y=.15;c.m.position.y=.2;cargo++;hud()}}else if(t>c.t){c.ripe=true;c.m.material=ripeM;c.m.scale.y=1;c.m.position.y=.8}}
+ const z=zones.some(p=>Math.abs(p.x-tr.position.x)<7&&Math.abs(p.z-tr.position.z)<7);
+ if(z&&!inZ&&cargo>0)sell();inZ=z;
+ train.position.x+=14*dt;if(train.position.x>190)train.position.x=-190;
+ rd.render(sc,cam);requestAnimationFrame(loop)}
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();rd.setSize(innerWidth,innerHeight)});
+hud();requestAnimationFrame(loop);
+if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+</script>
+</body>
+</html>
