@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Granite Farm 3D</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2e8b3e">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--hud:rgba(255,253,246,.92);--ink:#2a2418;--mute:#7a705c;--g:#3f7d3a;box-sizing:border-box}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--hud:rgba(34,31,22,.94);--ink:#f2ecd9;--mute:#a79d83;--g:#6bb764}}
+:root[data-theme="dark"]{--hud:rgba(34,31,22,.94);--ink:#f2ecd9;--mute:#a79d83;--g:#6bb764}
+html,body{height:100%;margin:0;background:#9fd3ff;overflow:hidden;touch-action:none;font:15px "Trebuchet MS",system-ui,sans-serif;color:var(--ink)}
+canvas{display:block;position:fixed;inset:0;touch-action:none}
+#top{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top,0px));display:flex;gap:8px;align-items:center;background:rgba(18,18,18,.74);border-radius:14px;padding:6px;z-index:3}
+.tile{width:46px;height:46px;flex:none;border:0;border-radius:10px;background:#fff;padding:6px;display:grid;place-items:center}
+.tile svg{width:100%;height:100%;display:block}
+#cur{flex:1;display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.5);border-radius:10px;padding:0 12px;height:46px;color:#fff;font:700 21px "Trebuchet MS",system-ui,sans-serif;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+#cur .gi{width:26px;height:26px}
+#chips{position:fixed;left:8px;top:calc(66px + env(safe-area-inset-top,0px));display:flex;gap:6px;z-index:3}
+#chips span{background:rgba(18,18,18,.74);color:#fff;border-radius:10px;padding:3px 9px;font-size:12px}
+#chips b{font-size:14px}
+#spd{position:fixed;right:10px;top:calc(110px + env(safe-area-inset-top,0px));width:50px;background:rgba(18,18,18,.78);border-radius:10px;padding:5px;text-align:center;color:#fff;z-index:3}
+#sv{font:700 21px ui-monospace,monospace;background:#0b2a45;border:1px solid #4fa8ff;border-radius:6px;padding:2px 0}
+#sb{height:110px;margin:6px auto 4px;width:16px;background:#12263a;border-radius:8px;position:relative;overflow:hidden}
+#sf{position:absolute;bottom:0;left:0;right:0;height:0;background:linear-gradient(#4fb3ff,#1d6fd1)}
+#spd small{font-size:10px;color:#9fc4e8}
+#hint{position:fixed;left:70px;right:70px;bottom:calc(14px + env(safe-area-inset-bottom,0px));text-align:center;font-size:12px;color:#fff;text-shadow:0 1px 3px #000;animation:fade 14s forwards;pointer-events:none}
+@keyframes fade{0%,80%{opacity:1}100%{opacity:0}}
+#js{position:fixed;left:22px;bottom:calc(26px + env(safe-area-inset-bottom,0px));width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.28);border:2px solid rgba(255,255,255,.6)}
+#kn{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.8)}
+.sheet{position:fixed;left:0;right:0;bottom:0;background:var(--hud);backdrop-filter:blur(8px);overflow:auto;padding:12px 14px calc(20px + env(safe-area-inset-bottom,0px));border-radius:18px 18px 0 0;z-index:5}
+#gar{height:56%}#pr{max-height:60%}
+.gh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.gc{border:1px solid var(--mute);border-radius:12px;padding:10px;margin-bottom:10px}
+.gc.sel{border:2px solid var(--g)}
+.gt{display:flex;justify-content:space-between}
+.gb2{display:flex;gap:8px}
+.gc button,.cl{margin-top:8px;padding:10px 16px;border:0;border-radius:10px;background:var(--g);color:#fff;font:700 14px inherit}
+.gc button:disabled{opacity:.5}
+.cl{margin-top:0}
+.pl{font-size:12px;color:var(--mute)}
+.st{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:4px}.st span{width:50px;color:var(--mute)}
+.st i{flex:1;height:7px;background:rgba(128,128,128,.3);border-radius:5px;overflow:hidden}.st u{display:block;height:100%;background:var(--g)}
+.st em{font-style:normal;width:62px;text-align:right;font-size:12px}
+.pr{display:flex;justify-content:space-between;align-items:center;padding:10px 4px;border-bottom:1px solid rgba(128,128,128,.3);font-size:16px}
+.pr.best{font-weight:700;color:var(--g)}
+.up{color:#2e9e46}.dn{color:#d2493c}
+.gi{display:inline-block;width:18px;height:18px;vertical-align:-3px;margin:0 3px;background:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Cpolygon%20points='6,3%2012,9%201,9'%20fill='%23ffa8d5'/%3E%3Cpolygon%20points='6,3%2018,3%2012,9'%20fill='%23ffd0ea'/%3E%3Cpolygon%20points='18,3%2023,9%2012,9'%20fill='%23f06ab2'/%3E%3Cpolygon%20points='1,9%2012,9%2012,22'%20fill='%23e03e9a'/%3E%3Cpolygon%20points='12,9%2023,9%2012,22'%20fill='%23b82578'/%3E%3Cpolygon%20points='7,4.2%209.5,4.2%208.2,6.2'%20fill='%23fff'%20opacity='.7'/%3E%3C/svg%3E") center/contain no-repeat}
+#toast{position:fixed;left:50%;top:38%;transform:translateX(-50%);background:var(--hud);padding:10px 14px;border-radius:10px;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center;z-index:6;max-width:86%}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div id="top">
+ <button class="tile" id="gb" aria-label="Garage"><svg viewBox="0 0 24 24"><path d="M1.5 3h3.2l2.5 11.8a2 2 0 0 0 2 1.6h8.6a2 2 0 0 0 2-1.5L21.5 7H5.4" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9.5" cy="20" r="1.7" fill="#000"/><circle cx="17" cy="20" r="1.7" fill="#000"/></svg></button>
+ <div id="cur"><i class="gi"></i><span id="gr">0</span></div>
+ <button class="tile" id="pb" aria-label="Crop prices"><svg viewBox="0 0 24 24"><path d="M12 22V9" stroke="#000" stroke-width="2" stroke-linecap="round"/><g fill="#000"><ellipse cx="12" cy="4.2" rx="1.7" ry="2.6"/><ellipse cx="8.2" cy="9" rx="1.6" ry="2.6" transform="rotate(-35 8.2 9)"/><ellipse cx="15.8" cy="9" rx="1.6" ry="2.6" transform="rotate(35 15.8 9)"/><ellipse cx="8.2" cy="14" rx="1.6" ry="2.6" transform="rotate(-35 8.2 14)"/><ellipse cx="15.8" cy="14" rx="1.6" ry="2.6" transform="rotate(35 15.8 14)"/></g></svg></button>
+</div>
+<div id="chips"><span>Today <b id="ea">0/70</b></span><span>Cargo <b id="ca">0/20</b></span><span>Level <b id="lv">1</b></span></div>
+<div id="spd"><div id="sv">0</div><div id="sb"><i id="sf"></i></div><small>km/h</small></div>
+<div id="hint">Drive over golden crops, then enter a yellow pad to sell. Prices change after every sale.</div>
+<div id="gar" class="sheet" hidden></div>
+<div id="pr" class="sheet" hidden></div>
+<div id="js"><div id="kn"></div></div>
+<div id="toast"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const CAP=70,KEY='granitefarm3d';
+let LOAD=20,MAXV=12,RANGE=3,KMH=30;
+const need=l=>30+10*l;
+function rw(l){if(l===100)return 50;if(l%5||l>90)return 0;if(l<=15)return 1;if(l<=25)return 2;if(l<=35)return 3;if(l<=45)return 4;if(l<=55)return 5;return 10}
+const SK=[
+{id:'start',n:'Green Starter',price:0,c1:0x2e8b3e,c2:0x1f6a2c,rim:0xe0c030,kmh:30,load:20,range:3},
+{id:'racer',n:'Red Racer',price:140,c1:0xc0392b,c2:0x7b241c,rim:0xdddddd,stripe:0xf5f5f5,wr:.95,spoiler:1,kmh:55,load:14,range:3},
+{id:'hauler',n:'Heavy Hauler',price:350,c1:0x2d5fa8,c2:0x1d3f73,rim:0xdddddd,dual:1,wr:1.2,box:1,weight:1,kmh:35,load:40,range:4},
+{id:'wide',n:'Wide Harvester',price:700,c1:0xd9822b,c2:0x7a4a14,rim:0x333333,reel:9,bonus:20,kmh:45,load:24,range:7},
+{id:'king',n:'Golden King',price:1400,c1:0xe8b923,c2:0x7a5c0c,rim:0xfff2b0,stripe:0x222222,lights:1,dual:1,bonus:30,kmh:60,load:32,range:6}];
+const ZN=['Market 1','Market 2','Market 3','Market 4','Station Yard'];
+const capNow=()=>CAP+SK.reduce((a,k)=>a+(S.own.includes(k.id)?(k.bonus||0):0),0);
+const price=i=>Math.max(1,Math.round(2*S.mp[i]));
+const today=()=>new Date().toDateString();
+let S={gr:0,earn:0,xp:0,lvl:1,day:today(),skin:'start',own:['start'],mp:null};
+try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+if(!Array.isArray(S.mp)||S.mp.length!==5)S.mp=[0,0,0,0,0].map(()=>.6+Math.random()*.9);
+if(S.day!==today()){S.day=today();S.earn=0}
+if(!S.own.includes(S.skin))S.skin='start';
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+let cargo=0,tt;
+const $=id=>document.getElementById(id);
+function toast(m){const t=$('toast');t.textContent=m;t.className='show';clearTimeout(tt);tt=setTimeout(()=>t.className='',2800)}
+function hud(){$('gr').textContent=S.gr;$('ea').textContent=S.earn+'/'+capNow();$('ca').textContent=cargo+'/'+LOAD;$('lv').textContent=S.lvl}
+
+const W=innerWidth,H=innerHeight;
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x9fd3ff);sc.fog=new THREE.Fog(0x9fd3ff,80,240);
+const cam=new THREE.PerspectiveCamera(60,W/H,.5,400);
+const rd=new THREE.WebGLRenderer({antialias:true});rd.setPixelRatio(Math.min(devicePixelRatio,2));rd.setSize(W,H);
+rd.shadowMap.enabled=true;rd.shadowMap.type=THREE.PCFSoftShadowMap;document.body.prepend(rd.domElement);
+sc.add(new THREE.HemisphereLight(0xffffff,0x557744,.85));
+const sun=new THREE.DirectionalLight(0xfff2cc,.9);sun.position.set(60,100,40);sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);const sh=sun.shadow.camera;sh.left=-26;sh.right=26;sh.top=26;sh.bottom=-26;sh.near=10;sh.far=200;
+sc.add(sun);sc.add(sun.target);
+const mats={};
+function mat(c,o){const k=c+'_'+(o||'');return mats[k]||(mats[k]=new THREE.MeshLambertMaterial(o?{color:c,transparent:true,opacity:o}:{color:c}))}
+function mk(w,h,d,c,x,y,z,p,o){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c,o));m.position.set(x,y,z);(p||sc).add(m);return m}
+// world
+const gm=new THREE.Mesh(new THREE.PlaneGeometry(330,330),mat(0x5fa04e));gm.rotation.x=-Math.PI/2;gm.receiveShadow=true;sc.add(gm);
+mk(300,.1,10,0x3a3a3a,0,.06,0);mk(10,.1,300,0x3a3a3a,0,.07,0);
+mk(300,.3,.4,0x999999,0,.3,-119.2);mk(300,.3,.4,0x999999,0,.3,-120.8);
+for(let i=-148;i<=148;i+=4)mk(.8,.2,3.2,0x5a3a22,i,.15,-120);
+const train=new THREE.Group();mk(20,4,3.4,0x9c2b2b,0,2.4,0,train);mk(6,3,3.4,0x333333,-13,2,0,train);mk(20,4,3.4,0x2b5c9c,24,2.4,0,train);train.position.set(-150,0,-120);sc.add(train);
+// markets and price labels
+const zones=[],lbl=[];
+function drawLbl(i){const L=lbl[i],g=L.c.getContext('2d');g.clearRect(0,0,256,64);g.fillStyle='rgba(0,0,0,.62)';g.fillRect(0,0,256,64);g.fillStyle='#fff';g.font='bold 25px sans-serif';g.textAlign='center';
+ const m=S.mp[i],a=m>1.1?'\u25B2':m<.9?'\u25BC':'\u2022';g.fillText(`${ZN[i]}  ${a} ${price(i)}`,128,42);L.t.needsUpdate=true}
+function pad(x,z){const i=zones.length;mk(14,.12,14,0xffd54a,x,.1,z,null,.55);
+ const c=document.createElement('canvas');c.width=256;c.height=64;const t=new THREE.CanvasTexture(c);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t}));sp.position.set(x,7,z);sp.scale.set(16,4,1);sc.add(sp);
+ zones.push({x,z});lbl.push({c,t});drawLbl(i)}
+[[-70,-50],[70,-50],[-70,50],[70,50]].forEach(([mx,mz])=>{mk(16,8,16,0xd9c9a3,mx,4,mz);mk(18,1.2,18,0xb03a2e,mx,8.6,mz);pad(mx,mz*.45)});
+mk(18,.5,10,0xc9c1a8,-20,.25,-110);pad(-20,-98);
+// fields
+const ripeM=mat(0xe0b83a),soilM=mat(0x6b4630),cg=new THREE.BoxGeometry(2.4,1.4,2.4),crops=[];
+[[-45,-88],[45,-88],[-45,88],[45,88]].forEach(([fx,fz])=>{mk(26,.15,26,0x6b4630,fx,.08,fz);
+ for(let i=0;i<6;i++)for(let j=0;j<6;j++){const m=new THREE.Mesh(cg,ripeM);m.position.set(fx-10+i*4,.8,fz-10+j*4);sc.add(m);crops.push({m,ripe:true,t:0})}});
+// tractor
+const tr=new THREE.Group();tr.position.set(0,0,20);sc.add(tr);
+const PM={},GC={};
+function pm(c,r,m){const k=c+'_'+r+'_'+m;return PM[k]||(PM[k]=new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m}))}
+const GLASS=new THREE.MeshStandardMaterial({color:0xaed8ff,roughness:.1,metalness:.1,transparent:true,opacity:.35});
+const LAMP=new THREE.MeshStandardMaterial({color:0xfff6c8,emissive:0xfff0a0,emissiveIntensity:1});
+const AMBER=new THREE.MeshStandardMaterial({color:0xffa000,emissive:0xff8a00,emissiveIntensity:1});
+const bx=(w,h,d)=>{const k=w+','+h+','+d;return GC[k]||(GC[k]=new THREE.BoxGeometry(w,h,d))};
+const cy=(a,b,h,s)=>{const k='c'+a+','+b+','+h+','+s;return GC[k]||(GC[k]=new THREE.CylinderGeometry(a,b,h,s))};
+function part(g,geo,m,x,y,z,rx,ry,rz){const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);if(rx)o.rotation.x=rx;if(ry)o.rotation.y=ry;if(rz)o.rotation.z=rz;o.castShadow=true;g.add(o);return o}
+const spins=[],fronts=[];let reelG=null,beacon=null,sa=0;
+function wheel(x,z,r,rim,front){
+ const og=new THREE.Group();og.position.set(x,r,z);tr.add(og);
+ const sp=new THREE.Group();og.add(sp);
+ const wd=front?.8:1;
+ part(sp,cy(r,r,wd,24),pm(0x151515,.9,0),0,0,0,0,0,Math.PI/2);
+ const n=front?14:18,lg=bx(wd+.05,.16,.28),lm=pm(0x0d0d0d,.95,0);
+ for(let i=0;i<n;i++){const a=i/n*Math.PI*2;part(sp,lg,lm,0,Math.cos(a)*(r+.03),Math.sin(a)*(r+.03),a)}
+ part(sp,cy(r*.58,r*.58,wd+.05,20),pm(rim,.35,.6),0,0,0,0,0,Math.PI/2);
+ part(sp,cy(r*.24,r*.24,wd+.18,12),pm(0xd8d8d8,.25,.9),0,0,0,0,0,Math.PI/2);
+ spins.push({g:sp,r});if(front)fronts.push(og);
+}
+function build(id,pv){
+ const k=SK.find(q=>q.id===id)||SK[0],R=k.wr||1;
+ while(tr.children.length)tr.remove(tr.children[0]);
+ spins.length=0;fronts.length=0;reelG=null;beacon=null;
+ const P=pm(k.c1,.4,.35),P2=pm(k.c2,.5,.3),D=pm(0x1b1b1b,.7,.2),CH=pm(0xd8d8d8,.25,.9),WH=pm(0xf2f2f2,.5,.1);
+ // frame and engine
+ part(tr,bx(2.9,.7,6.3),D,0,1.25*R,0);
+ part(tr,bx(2.2,1.25,3.1),P,0,2.25*R,1.95);
+ part(tr,bx(2.0,.2,3.0),P,0,2.92*R,1.9,-.07);
+ part(tr,bx(2.1,.9,.4),P,0,2.0*R,3.65);
+ part(tr,bx(1.7,.8,.12),D,0,2.0*R,3.88);
+ [-.25,0,.25].forEach(o=>part(tr,bx(1.7,.06,.14),CH,0,2.0*R+o,3.9));
+ [-.75,.75].forEach(x=>part(tr,bx(.45,.3,.12),LAMP,x,2.35*R,3.88));
+ part(tr,bx(2.6,.35,.5),D,0,1.15*R,3.8);
+ [-1,1].forEach(s=>{for(let i=0;i<4;i++)part(tr,bx(.06,.08,1.6),D,s*1.13,1.95*R+i*.17,1.9)});
+ // cab
+ part(tr,bx(2.6,.25,2.6),P2,0,2.1*R,-1.1);
+ [[-1.2,-2.3],[1.2,-2.3],[-1.2,.1],[1.2,.1]].forEach(([x,z])=>part(tr,bx(.14,2.3,.14),P2,x,3.3*R,z));
+ part(tr,bx(2.4,1.8,.05),GLASS,0,3.35*R,.1);part(tr,bx(2.4,1.8,.05),GLASS,0,3.35*R,-2.3);
+ [-1.2,1.2].forEach(x=>part(tr,bx(.05,1.8,2.3),GLASS,x,3.35*R,-1.1));
+ part(tr,bx(2.9,.2,2.9),P,0,4.5*R,-1.1);
+ part(tr,bx(.7,.15,.7),D,0,2.65*R,-1.6);part(tr,bx(.7,.8,.12),D,0,3.05*R,-1.95);
+ part(tr,bx(1.6,.6,.5),D,0,2.55*R,-.1);
+ part(tr,new THREE.TorusGeometry(.26,.04,8,16),D,0,3.05*R,-.55,-1);
+ [-1,1].forEach(s=>{part(tr,bx(.5,.05,.05),D,s*1.45,3.8*R,.1);part(tr,bx(.05,.5,.3),D,s*1.72,3.8*R,.1);
+  part(tr,bx(.45,.08,.5),D,s*1.5,1.8*R,-.5);part(tr,bx(.45,.08,.5),D,s*1.5,2.2*R,-.3)});
+ part(tr,bx(.7,.03,.03),D,.5,3.5*R,.12,0,0,.25);
+ part(tr,bx(.4,.12,.3),AMBER,.9,4.7*R,-.3);beacon=AMBER;
+ [-.8,.8].forEach(x=>part(tr,bx(.4,.2,.25),LAMP,x,4.62*R,.2));
+ // exhaust and tank
+ part(tr,cy(.12,.12,2.2,10),CH,.85,3.6*R,1.3);part(tr,bx(.3,.08,.2),D,.85,4.75*R,1.3);
+ part(tr,cy(.35,.35,1.2,14),P2,-1.4,1.3*R,.9,Math.PI/2);
+ // fenders
+ [-1,1].forEach(s=>{part(tr,bx(1.0,.14,2.2),P,s*1.95,3.0*R,-1.6);part(tr,bx(1.0,.14,.7),P,s*1.95,2.75*R,-3.0,.55);part(tr,bx(1.0,.14,.7),P,s*1.95,2.75*R,-.2,-.55);
+  part(tr,bx(.8,.12,1.5),P,s*1.72,2.2*R,2.1)});
+ // wheels
+ wheel(-1.85,-1.6,1.45*R,k.rim,false);wheel(1.85,-1.6,1.45*R,k.rim,false);
+ wheel(-1.75,2.1,R,k.rim,true);wheel(1.75,2.1,R,k.rim,true);
+ if(k.dual){wheel(-2.9,-1.6,1.45*R,k.rim,false);wheel(2.9,-1.6,1.45*R,k.rim,false)}
+ // rear hitch
+ part(tr,bx(.5,.2,1.2),D,0,1.0*R,-3.7);part(tr,cy(.08,.08,.6,8),CH,0,1.5*R,-3.4,Math.PI/2);
+ [-.7,.7].forEach(x=>part(tr,bx(.1,.1,1.6),D,x,1.25*R,-3.5));
+ // variants
+ if(k.stripe){[-.35,.35].forEach(x=>part(tr,bx(.18,.03,3.0),pm(k.stripe,.5,.1),x,3.07*R,1.9,-.07));part(tr,bx(.18,.03,2.8),pm(k.stripe,.5,.1),0,4.62*R,-1.1)}
+ if(k.spoiler){part(tr,bx(3.2,.18,1),P2,0,3.6,-3.2);[-1.2,1.2].forEach(x=>part(tr,bx(.2,.8,.2),P2,x,3.2,-3.2))}
+ if(k.box){part(tr,bx(2.8,.2,2.6),P2,0,1.6*R,-4.8);[-1.4,1.4].forEach(x=>part(tr,bx(.12,.9,2.6),P2,x,2.05*R,-4.8));[-1.3,1.3].forEach(z=>part(tr,bx(2.8,.9,.12),P2,0,2.05*R,-4.8+z))}
+ if(k.weight){for(let i=0;i<3;i++)part(tr,bx(2.4,.28,.5),pm(0x666666,.6,.4),0,1.0*R+i*.3,4.2)}
+ if(k.reel){const w=k.reel;[-1,1].forEach(s=>part(tr,bx(.15,.15,1.5),D,s*.9,.9,4.4));
+  part(tr,bx(w,.5,.7),P2,0,.9,5.0);part(tr,bx(w,.12,.25),CH,0,.35,5.4);
+  for(let x=-w/2+.4;x<w/2;x+=.8)part(tr,bx(.4,.1,.3),CH,x,.3,5.6);
+  reelG=new THREE.Group();reelG.position.set(0,1.9,5.1);tr.add(reelG);
+  for(let i=0;i<8;i++){const a=i/8*Math.PI*2;part(reelG,bx(w*.95,.08,.1),pm(0xcccccc,.4,.7),0,Math.cos(a)*.85,Math.sin(a)*.85,a)}
+  part(reelG,cy(.1,.1,w,8),D,0,0,0,0,0,Math.PI/2)}
+ if(k.lights){[-.7,-.42,-.14,.14,.42,.7].forEach(x=>part(tr,bx(.2,.14,.2),LAMP,x,4.75*R,.1));part(tr,cy(.12,.12,2.2,10),pm(0xffe08a,.2,1),.85,3.6*R,1.3)}
+ if(!pv){LOAD=k.load;KMH=k.kmh;MAXV=k.kmh*.4;RANGE=k.range;if(cargo>LOAD)cargo=LOAD}
+}
+let hd=Math.PI,v=0,gOpen=false,pOpen=false,ga=.6,ge=.3,gd=15,idle=0,pvId=null,inZ=-1;
+// input
+const key={};addEventListener('keydown',e=>key[e.key.toLowerCase()]=1);addEventListener('keyup',e=>key[e.key.toLowerCase()]=0);
+let jx=0,jy=0;const js=$('js'),kn=$('kn');
+function jm(e){const t=e.touches?e.touches[0]:e,r=js.getBoundingClientRect();let dx=(t.clientX-r.left-65)/65,dy=(t.clientY-r.top-65)/65;const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}jx=dx;jy=dy;kn.style.transform=`translate(${dx*40}px,${dy*40}px)`;e.preventDefault()}
+function jr(){jx=jy=0;kn.style.transform=''}
+js.addEventListener('touchstart',jm,{passive:false});js.addEventListener('touchmove',jm,{passive:false});js.addEventListener('touchend',jr);
+js.addEventListener('mousedown',e=>{jm(e);const up=()=>{jr();removeEventListener('mousemove',jm);removeEventListener('mouseup',up)};addEventListener('mousemove',jm);addEventListener('mouseup',up)});
+// drag to rotate the tractor in the garage, pinch to zoom
+const pts=new Map();let pd=0;const cv=rd.domElement;
+cv.addEventListener('pointerdown',e=>{if(!gOpen)return;pts.set(e.pointerId,[e.clientX,e.clientY]);pd=0;idle=0;try{cv.setPointerCapture(e.pointerId)}catch(x){}});
+cv.addEventListener('pointermove',e=>{if(!gOpen||!pts.has(e.pointerId))return;const o=pts.get(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);idle=0;
+ if(pts.size===1){ga-=(e.clientX-o[0])*.012;ge=Math.max(.04,Math.min(1.3,ge+(e.clientY-o[1])*.008))}
+ else if(pts.size===2){const a=[...pts.values()],d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);if(pd)gd=Math.max(8,Math.min(26,gd-(d-pd)*.05));pd=d}});
+const pu=e=>{pts.delete(e.pointerId);pd=0};cv.addEventListener('pointerup',pu);cv.addEventListener('pointercancel',pu);
+cv.addEventListener('wheel',e=>{if(gOpen)gd=Math.max(8,Math.min(26,gd+e.deltaY*.01))},{passive:true});
+// market prices move after every sale
+function shift(zi){S.mp[zi]=Math.max(.5,S.mp[zi]*.78);
+ for(let j=0;j<5;j++)if(j!==zi)S.mp[j]=Math.max(.5,Math.min(1.7,S.mp[j]+(1-S.mp[j])*.2+(Math.random()-.5)*.55));
+ for(let j=0;j<5;j++)drawLbl(j)}
+function sell(zi){const n=cargo,p=price(zi),want=n*p,pay=Math.max(0,Math.min(want,capNow()-S.earn));cargo=0;S.earn+=pay;S.gr+=pay;S.xp+=n*5;
+ toast(pay>=want?`Sold ${n} crops at ${ZN[zi]} for ${p} each: +${pay} Granite`:pay>0?`Daily limit reached. Only +${pay} Granite paid.`:'Daily limit reached. This sale paid 0 Granite.');
+ shift(zi);
+ while(S.lvl<100&&S.xp>=need(S.lvl)){S.xp-=need(S.lvl);S.lvl++;const r=rw(S.lvl);if(r){S.gr+=r;toast(`Level ${S.lvl}! Reward: +${r} Granite`)}}
+ hud();save()}
+// garage
+function bar(l,p,t){return `<div class="st"><span>${l}</span><i><u style="width:${Math.round(p*100)}%"></u></i><em>${t}</em></div>`}
+function garage(id){closeP();gOpen=true;pvId=id||pvId||S.skin;build(pvId,pvId!==S.skin);const g=$('gar');g.hidden=false;
+ g.innerHTML=`<div class="gh"><b>Garage</b><span><i class="gi"></i><b>${S.gr}</b></span><button class="cl" onclick="closeG()">Close</button></div><div class="pl" style="margin-bottom:8px">Drag the picture to turn the tractor. Pinch to zoom.</div>`+SK.map(k=>{const own=S.own.includes(k.id),on=S.skin===k.id,can=S.gr>=k.price;return `<div class="gc${pvId===k.id?' sel':''}"><div class="gt"><b>${k.n}</b><span class="pl">${own?'Owned':k.price+'<i class="gi"></i>'}</span></div>${bar('Speed',k.kmh/60,k.kmh+' km/h')}${bar('Cargo',k.load/40,k.load+' crops')}${bar('Reach',k.range/7,k.range+' m')}${k.bonus?`<div class="pl">+${k.bonus} daily Granite limit when owned</div>`:''}<div class="gb2"><button onclick="garage('${k.id}')">View</button>${own?`<button ${on?'disabled':''} onclick="pick('${k.id}')">${on?'Selected':'Select'}</button>`:`<button ${can?'':'disabled'} onclick="buy('${k.id}')">${can?'Buy':'Need '+(k.price-S.gr)+' more'}</button>`}</div></div>`}).join('')}
+function closeG(){if(!gOpen)return;gOpen=false;pvId=null;$('gar').hidden=true;build(S.skin)}
+function pick(id){S.skin=id;pvId=id;save();hud();garage(id)}
+function buy(id){const k=SK.find(q=>q.id===id);if(S.own.includes(id)||S.gr<k.price)return;S.gr-=k.price;S.own.push(id);S.skin=id;pvId=id;save();hud();toast('Bought '+k.n);garage(id)}
+// crop prices
+function prices(){closeG();pOpen=true;const p=$('pr');p.hidden=false;let best=0;for(let i=1;i<5;i++)if(S.mp[i]>S.mp[best])best=i;
+ p.innerHTML=`<div class="gh"><b>Wheat prices (per crop)</b><button class="cl" onclick="closeP()">Close</button></div><div class="pl">Prices change after every sale. Sell where it pays the most.</div>`+ZN.map((n,i)=>{const m=S.mp[i],a=m>1.1?'\u25B2':m<.9?'\u25BC':'\u2022',c=m>1.1?'up':m<.9?'dn':'';return `<div class="pr${i===best?' best':''}"><span>${n}${i===best?' (best now)':''}</span><span class="${c}">${a} ${price(i)}<i class="gi"></i></span></div>`}).join('')}
+function closeP(){pOpen=false;$('pr').hidden=true}
+$('gb').onclick=()=>gOpen?closeG():garage();
+$('pb').onclick=()=>pOpen?closeP():prices();
+// loop
+let last=performance.now(),lastKm=-1;
+function loop(now){const dt=Math.min(.05,(now-last)/1e3);last=now;
+ const th=-jy+(key.w||key.arrowup?1:0)-(key.s||key.arrowdown?1:0),st=jx+(key.d||key.arrowright?1:0)-(key.a||key.arrowleft?1:0);
+ if(gOpen||pOpen)v=0;else v+=th*MAXV*1.8*dt;
+ v*=1-1.6*dt;v=Math.max(-6,Math.min(MAXV,v));hd-=st*Math.min(1,Math.abs(v)/6)*1.6*dt*Math.sign(v||1);
+ tr.position.x=Math.max(-150,Math.min(150,tr.position.x+Math.sin(hd)*v*dt));tr.position.z=Math.max(-150,Math.min(150,tr.position.z+Math.cos(hd)*v*dt));tr.rotation.y=hd;
+ sa+=((gOpen?0:-st*.5)-sa)*Math.min(1,dt*8);fronts.forEach(f=>f.rotation.y=sa);
+ spins.forEach(s=>s.g.rotation.x+=v*dt/s.r);
+ if(reelG)reelG.rotation.x+=dt*(2+Math.abs(v)*.3);
+ if(beacon)beacon.emissiveIntensity=.4+.6*Math.abs(Math.sin(now/260));
+ const f=new THREE.Vector3(Math.sin(hd),0,Math.cos(hd));
+ if(gOpen){if(pts.size===0){idle+=dt;if(idle>2)ga+=dt*.5}
+  const ce=Math.cos(ge);cam.position.lerp(new THREE.Vector3(tr.position.x+Math.sin(ga)*ce*gd,Math.sin(ge)*gd+1.5,tr.position.z+Math.cos(ga)*ce*gd),.35);cam.lookAt(tr.position.x,1.2-gd*.2,tr.position.z)}
+ else{cam.position.lerp(new THREE.Vector3(tr.position.x-f.x*15,9,tr.position.z-f.z*15),.12);cam.lookAt(tr.position.x+f.x*8,1,tr.position.z+f.z*8)}
+ sun.position.set(tr.position.x+30,60,tr.position.z+20);sun.target.position.copy(tr.position);
+ const t=now/1e3;
+ for(const c of crops){if(c.ripe){if(cargo<LOAD&&Math.abs(c.m.position.x-tr.position.x)<RANGE&&Math.abs(c.m.position.z-tr.position.z)<RANGE){c.ripe=false;c.t=t+25;c.m.material=soilM;c.m.scale.y=.15;c.m.position.y=.2;cargo++;hud()}}else if(t>c.t){c.ripe=true;c.m.material=ripeM;c.m.scale.y=1;c.m.position.y=.8}}
+ let z=-1;zones.forEach((p,i)=>{if(Math.abs(p.x-tr.position.x)<7&&Math.abs(p.z-tr.position.z)<7)z=i});
+ if(z>=0&&z!==inZ&&cargo>0)sell(z);inZ=z;
+ train.position.x+=14*dt;if(train.position.x>190)train.position.x=-190;
+ const km=Math.round(Math.abs(v)/.4);if(km!==lastKm){lastKm=km;$('sv').textContent=km;$('sf').style.height=Math.min(100,km/60*100)+'%'}
+ rd.render(sc,cam);requestAnimationFrame(loop)}
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();rd.setSize(innerWidth,innerHeight)});
+try{if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(r=>r.forEach(x=>x.unregister()));if(window.caches)caches.keys().then(k=>k.forEach(x=>caches.delete(x)))}catch(e){}
+build(S.skin);hud();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
