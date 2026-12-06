@@ -92,6 +92,7 @@ if(!Array.isArray(S.mp)||S.mp.length!==ZN.length)S.mp=ZN.map(()=>.6+Math.random(
 if(!Array.isArray(S.fl))S.fl=[2,3];
 if(!S.tw2)S.tw2={};
 if(!S.tw3){Object.keys(S.tw2).forEach(id=>{if(S.tw2[id])S.tw2[id].s=1});S.tw3=1;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+if(!S.tw4){Object.keys(S.tw2).forEach(id=>{S.tw2[id]={s:1,y:(S.tw2[id]&&S.tw2[id].y)||0}});S.tw4=1;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 {const GONE={racer:140,hauler:350,king:1400};let ch=0;S.own=S.own.filter(id=>{if(GONE[id]){S.gr+=GONE[id];ch=1;return false}return true});if(!SK.some(k=>k.id===S.skin)){S.skin='start';ch=1}if(!S.own.includes('start'))S.own.push('start');if(ch)try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 if(S.day!==today()){S.day=today();S.earn=0}
 if(!S.own.includes(S.skin))S.skin='start';
@@ -235,7 +236,8 @@ function detWheels(M,Hm,y0){const C=[];
   const a=A.find(a=>Math.abs(a.cy-cy)<.25*a.d&&Math.abs(a.cz-cz)<.25*a.d&&Math.abs(a.cx-cx)<.55*a.d);
   if(a){a.mem.push(i);for(let q=0;q<3;q++){a.min[q]=Math.min(a.min[q],m.min[q]);a.max[q]=Math.max(a.max[q],m.max[q])}}
   else A.push({cx,cy,cz,d,mem:[i],min:m.min.slice(),max:m.max.slice()})});
- const used=new Set(C);
+ A.sort((a,b)=>b.d-a.d);{const dm=A.length?A[0].d:0;for(let i=A.length-1;i>=0;i--)if(A[i].d<.5*dm)A.splice(i,1);if(A.length>6)A.length=6}
+ const used=new Set();A.forEach(a=>a.mem.forEach(i=>used.add(i)));
  M.forEach((m,j)=>{if(used.has(j))return;
   for(const a of A){const e=.06*a.d,ex=.2*(a.max[0]-a.min[0]);
    if(m.min[1]>=a.min[1]-e&&m.max[1]<=a.max[1]+e&&m.min[2]>=a.min[2]-e&&m.max[2]<=a.max[2]+e&&m.min[0]>=a.min[0]-ex&&m.max[0]<=a.max[0]+ex){a.mem.push(j);used.add(j);break}}});
@@ -264,7 +266,9 @@ function prepT(s,H){const base=anTr(s,H),m=s.clone(true),n=new THREE.Group();n.r
  const T=new THREE.Group();T.add(mergeList(L.filter((q,i)=>!inW.has(i)).map(q=>q.o),[0,0,0]));
  W.forEach(a=>{const st=new THREE.Group(),sp=new THREE.Group();st.position.set(a.cx,a.cy,a.cz);st.add(sp);sp.add(mergeList(a.mem.map(i=>L[i].o),[a.cx,a.cy,a.cz]));st.userData={wheel:1,front:!!a.front,r:a.d/2};T.add(st)});
  const gy=W.length?Math.min(...W.map(a=>a.min[1])):base.y0;
- return{T,k:base.k,x:base.x,y:-base.k*gy-.03,z:base.z,d:base.d,o:base.o,wn:W.length}}
+ let kk=base.k;if(W.length){const kw=3.74/Math.max(...W.map(a=>a.d));kk=Math.max(base.k*.9,Math.min(base.k*1.1,kw))}
+ const q=kk/base.k;
+ return{T,k:kk,x:base.x*q,y:-kk*gy-.03,z:base.z*q,d:base.d.map(v=>v*q),o:base.o,wn:W.length}}
 function fitT(s,H){let c=FT.get(s);if(!c){c=prepT(s,H);FT.set(s,c)}const n=new THREE.Group();n.add(c.T.clone(true));n.scale.setScalar(c.k);n.position.set(c.x,c.y,c.z);const g=new THREE.Group();g.add(n);g.ws=[];g.traverse(o=>{if(o.userData&&o.userData.wheel)g.ws.push(o)});return g}
 function glb(k,g,w,oy){READY.then(()=>load(k)).then(s=>{if(!s)return;g.children.slice().forEach(q=>{if(q.isMesh)q.visible=false});g.add(fit(s,w,oy));queueNC()})}
 function place(k,x,z,yaw,w,ob){READY.then(()=>load(k)).then(s=>{if(!s)return;const g=fit(s,w,0);g.position.set(x,0,z);g.rotation.y=yaw||0;sc.add(g);if(ob)OBS.push([x,z,ob]);queueNC()})}
@@ -1207,11 +1211,11 @@ if(k.dual){wheel(-3.0,-1.7,RR,k.rim,false);wheel(3.0,-1.7,RR,k.rim,false)}
  if(k.model){wheelPts.length=0;const tk=++bt;setDbg('Loading '+k.n+' model...');READY.then(()=>load(k.model)).then(m=>{if(tk!==bt)return;if(!m){const q=MS[k.model];setDbg('Model NOT loaded, built-in used. '+(q.st||'')+' '+(q.err||'')+' '+(q.http||''));return}
  try{const f=fitT(m,3.7),c=FT.get(m),w=(S.tw2||{})[k.id]||{},fl=(w.y||0)%2;f.scale.setScalar(1);f.rotation.y=(w.y||0)*Math.PI;f.traverse(o=>{o.visible=true;o.frustumCulled=false});
   f.updateMatrixWorld(true);
-  const bb=new THREE.Box3(),tb=new THREE.Box3(),ts=new THREE.Vector3();
-  f.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.attributes.position){tb.setFromObject(o);tb.getSize(ts);if(ts.y<.08*Math.max(ts.x,ts.z))return;bb.union(tb)}});
-  const bs=bb.getSize(new THREE.Vector3()),s2=bb.isEmpty()?1:Math.min(10.2/Math.max(bs.z,.01),5.8/Math.max(bs.y,.01),5.6/Math.max(bs.x,.01)),sc=(w.s||1)*s2;
+  const bs=new THREE.Vector3(c.d[0],c.d[1],c.d[2]),sc=(w.s||1);
   f.scale.setScalar(sc);
-  tr.children.slice().forEach(o=>{tr.remove(o);disposeObj(o)});tr.add(f);spins.length=0;fronts.length=0;bodyG=null;
+  f.updateMatrixWorld(true);
+  if(f.ws.length){let lo=1e9;const wb=new THREE.Box3();f.ws.forEach(o=>{wb.setFromObject(o);if(wb.min.y<lo)lo=wb.min.y});if(lo<1e8)f.position.y-=lo+.02}
+  tr.children.slice().forEach(o=>{tr.remove(o);disposeObj(o)});tr.add(f);{const shw=part(tr,cy(1,1,.02,28),SHD,0,.03,0);shw.scale.set(bs.x*sc*.62,1,bs.z*sc*.58);shw.castShadow=false}spins.length=0;fronts.length=0;bodyG=null;
   f.ws.forEach(o=>{spins.push({g:o.children[0],r:(fl?-1:1)*o.userData.r*c.k*sc});if(!!o.userData.front!==!!fl)fronts.push(o)});
   setDbg('Model OK. wheels found: '+f.ws.length+(f.ws.length?'':' (no wheel animation)')+' | final size (w x h x l) '+[bs.x,bs.y,bs.z].map(x=>(x*sc).toFixed(1)).join(' x ')+' | target 5.6 x 5.8 x 10.2')}
  catch(e){setDbg('ERROR: '+(e&&e.message));try{const n=m.clone(true),b=new THREE.Box3().setFromObject(n),z=b.getSize(new THREE.Vector3()),kk=3.7/Math.max(z.y,.01),c=b.getCenter(new THREE.Vector3()),g=new THREE.Group();n.scale.setScalar(kk);n.position.set(-c.x*kk,-b.min.y*kk,-c.z*kk);g.add(n);tr.traverse(o=>{if(o.isMesh)o.visible=false});tr.add(g)}catch(e2){}}}).catch(e=>setDbg('ERROR: '+(e&&e.message)))}else bt++;
@@ -1352,6 +1356,6 @@ noCast();
 (function(){const keep=new Set([tr,train,sun,sun.target]);sc.children.forEach(c=>{if(keep.has(c)||c.isLight)return;c.traverse(o=>{o.updateMatrix();o.matrixAutoUpdate=false})})})();
 build(S.skin);hud();requestAnimationFrame(loop);
 </script>
-<div id="vtag" style="position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:99;font:12px sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:4px 10px;border-radius:10px;pointer-events:none;transition:opacity 1s">Map v12: tractor sizes matched</div><script>setTimeout(function(){var e=document.getElementById('vtag');if(e)e.style.opacity=0},5000)</script>
+<div id="vtag" style="position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:99;font:12px sans-serif;color:#fff;background:rgba(0,0,0,.55);padding:4px 10px;border-radius:10px;pointer-events:none;transition:opacity 1s">Map v13: tractors grounded + Wide Harvester size</div><script>setTimeout(function(){var e=document.getElementById('vtag');if(e)e.style.opacity=0},5000)</script>
 </body>
 </html>
